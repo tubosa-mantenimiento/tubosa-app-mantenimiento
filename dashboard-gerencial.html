@@ -116,9 +116,7 @@ body{
 .filters{
   display:grid;
   grid-template-columns:
-    minmax(190px,1fr)
-    minmax(190px,1fr)
-    minmax(190px,1fr)
+    repeat(5,minmax(120px,1fr))
     auto;
   gap:14px;
   align-items:end;
@@ -224,7 +222,7 @@ body{
 
 .kpi-grid{
   display:grid;
-  grid-template-columns:repeat(5,minmax(160px,1fr));
+  grid-template-columns:repeat(3,minmax(160px,1fr));
   gap:14px;
   margin-bottom:18px;
 }
@@ -517,7 +515,7 @@ body{
 
 .trends-grid{
   display:grid;
-  grid-template-columns:repeat(3,1fr);
+  grid-template-columns:repeat(2,minmax(0,1fr));
   gap:15px;
 }
 
@@ -948,6 +946,8 @@ body{
 
 @media(max-width:1100px){
 
+  .filters{grid-template-columns:repeat(3,minmax(0,1fr));}
+
   .kpi-grid{
     grid-template-columns:repeat(3,1fr);
   }
@@ -1090,15 +1090,22 @@ body{
 
     <div class="filter-group">
 
-      <label for="periodo">
-        Periodo
-      </label>
+      <label for="tipoPeriodo">Periodo</label>
+      <select id="tipoPeriodo">
+        <option value="mensual">Mensual</option>
+        <option value="anual">Anual</option>
+      </select>
 
-      <input
-        type="month"
-        id="periodo"
-      >
+    </div>
 
+    <div class="filter-group">
+      <label for="anioPeriodo">Año</label>
+      <select id="anioPeriodo"></select>
+    </div>
+
+    <div class="filter-group" id="grupoMes">
+      <label for="periodo">Mes</label>
+      <select id="periodo"></select>
     </div>
 
 
@@ -1177,6 +1184,12 @@ body{
        KPI PRINCIPALES
   ====================================================== -->
 
+  <div id="resultadosGerenciales" hidden>
+  <div class="card" style="margin-bottom:18px;padding:16px 20px">
+    <h2 class="section-title" id="tituloPeriodo">Periodo consultado</h2>
+    <div class="subtitle" id="detallePeriodo"></div>
+  </div>
+
   <div class="kpi-grid">
 
     <div class="kpi-card">
@@ -1187,7 +1200,7 @@ body{
       ></span>
 
       <div class="kpi-label">
-        Disponibilidad
+        Disponibilidad general
       </div>
 
       <div
@@ -1206,6 +1219,12 @@ body{
 
     </div>
 
+
+    <div class="kpi-card">
+      <div class="kpi-label">Disponibilidad mecánica de mantenimiento</div>
+      <div class="kpi-value" id="kpiDisponibilidadMecanica">—</div>
+      <div class="kpi-detail" id="detalleDisponibilidadMecanica">Mantenimiento con aviso SAP</div>
+    </div>
 
     <div class="kpi-card">
 
@@ -1389,7 +1408,7 @@ body{
       </div>
 
       <div class="performance-subtitle">
-        Eventos cuya responsabilidad corresponde
+        Eventos con aviso SAP cuya responsabilidad corresponde
         al área de mantenimiento
       </div>
 
@@ -1606,9 +1625,8 @@ body{
     Tendencia mensual de indicadores
   </h2>
 
- <div class="section-subtitle">
-  Comportamiento mensual de disponibilidad, MTTR y MTBF
-  desde abril de 2026.
+ <div class="section-subtitle" id="subtituloTendencia">
+  Comportamiento mensual de disponibilidad general, mecánica, MTTR y MTBF.
 </div>
 
 
@@ -1632,6 +1650,12 @@ body{
 
     </div>
 
+
+    <div class="trend-card">
+      <div class="trend-title">Disponibilidad mecánica mensual</div>
+      <div class="trend-description">Horas programadas menos paradas de mantenimiento con aviso SAP.</div>
+      <div class="trend-chart" id="graficaDisponibilidadMecanica"></div>
+    </div>
 
     <div class="trend-card">
 
@@ -1681,7 +1705,8 @@ body{
 
         <tr>
           <th>Mes</th>
-          <th>Disponibilidad</th>
+          <th>Disponibilidad general</th>
+          <th>Disponibilidad mecánica</th>
           <th>MTTR</th>
           <th>MTBF</th>
           <th>Eventos mantenimiento</th>
@@ -1693,7 +1718,7 @@ body{
       <tbody id="tendenciaBody">
 
         <tr>
-          <td colspan="6">
+          <td colspan="7">
             Cargando tendencia...
           </td>
         </tr>
@@ -1871,7 +1896,8 @@ body{
             <th>Horas programadas</th>
             <th>Tiempo muerto</th>
             <th>Horas operativas</th>
-            <th>Disponibilidad</th>
+            <th>Disponibilidad general</th>
+            <th>Disponibilidad mecánica</th>
             <th>Eventos</th>
             <th>Ton perdidas</th>
           </tr>
@@ -1881,7 +1907,7 @@ body{
         <tbody id="lineasBody">
 
           <tr>
-            <td colspan="8">
+            <td colspan="9">
               Cargando líneas...
             </td>
           </tr>
@@ -1925,6 +1951,8 @@ body{
   </div>
 
 
+  </div><!-- resultadosGerenciales -->
+
   <!-- =====================================================
        PIE
   ====================================================== -->
@@ -1965,14 +1993,18 @@ const COLORES_TORTA = [
 
 
 let datosActuales = null;
+let numeroConsulta = 0;
 
 
 /* =========================================================
    ELEMENTOS
 ========================================================= */
 
-const periodo =
-  document.getElementById("periodo");
+const periodo = document.getElementById("periodo");
+const tipoPeriodo = document.getElementById("tipoPeriodo");
+const anioPeriodo = document.getElementById("anioPeriodo");
+const grupoMes = document.getElementById("grupoMes");
+const resultadosGerenciales = document.getElementById("resultadosGerenciales");
 
 const vista =
   document.getElementById("vista");
@@ -2011,10 +2043,13 @@ function iniciarDashboard(){
     cargarDashboard
   );
 
-  periodo.addEventListener(
-    "change",
-    cargarDashboard
-  );
+  periodo.addEventListener("change", cargarDashboard);
+  anioPeriodo.addEventListener("change", cargarDashboard);
+  tipoPeriodo.addEventListener("change", () => {
+    grupoMes.style.display = tipoPeriodo.value === "anual" ? "none" : "";
+    periodo.disabled = tipoPeriodo.value === "anual";
+    cargarDashboard();
+  });
 
   btnActualizar.addEventListener(
     "click",
@@ -2030,55 +2065,38 @@ function iniciarDashboard(){
 ========================================================= */
 
 function establecerPeriodoActual(){
-
   const hoy = new Date();
+  const anio = hoy.getFullYear();
+  const meses = ["Enero","Febrero","Marzo","Abril","Mayo","Junio",
+    "Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 
-  const anio =
-    hoy.getFullYear();
-
-  const mes =
-    String(
-      hoy.getMonth() + 1
-    ).padStart(2,"0");
-
-  periodo.value =
-    anio + "-" + mes;
+  for(let y = 2026; y <= Math.max(2027, anio + 1); y++){
+    anioPeriodo.add(new Option(String(y), String(y)));
+  }
+  meses.forEach((nombre, i) =>
+    periodo.add(new Option(nombre, String(i + 1).padStart(2, "0")))
+  );
+  anioPeriodo.value = String(Math.max(anio, 2026));
+  periodo.value = String(hoy.getMonth() + 1).padStart(2, "0");
 }
 
-
 function obtenerRangoMes(){
-
-  const valor =
-    periodo.value;
-
-  if(!valor){
-    throw new Error(
-      "Seleccione un periodo."
-    );
+  const anio = Number(anioPeriodo.value);
+  const mes = Number(periodo.value);
+  if(!Number.isInteger(anio) || anio < 2026){
+    throw new Error("Seleccione un año válido.");
   }
-
-  const partes =
-    valor.split("-");
-
-  const anio =
-    Number(partes[0]);
-
-  const mes =
-    Number(partes[1]);
-
-  const ultimoDia =
-    new Date(
-      anio,
-      mes,
-      0
-    ).getDate();
-
+  if(tipoPeriodo.value === "anual"){
+    return {fechaInicio: anio + "-01-01", fechaFin: anio + "-12-31"};
+  }
+  if(!Number.isInteger(mes) || mes < 1 || mes > 12){
+    throw new Error("Seleccione un mes válido.");
+  }
+  const mm = String(mes).padStart(2, "0");
+  const ultimoDia = new Date(anio, mes, 0).getDate();
   return {
-    fechaInicio:
-      `${anio}-${String(mes).padStart(2,"0")}-01`,
-
-    fechaFin:
-      `${anio}-${String(mes).padStart(2,"0")}-${String(ultimoDia).padStart(2,"0")}`
+    fechaInicio: anio + "-" + mm + "-01",
+    fechaFin: anio + "-" + mm + "-" + String(ultimoDia).padStart(2, "0")
   };
 }
 
@@ -2104,6 +2122,8 @@ function cambiarVista(){
 ========================================================= */
 
 async function cargarDashboard(){
+  const idConsulta = ++numeroConsulta;
+  resultadosGerenciales.hidden = true;
 
   try{
 
@@ -2119,6 +2139,8 @@ async function cargarDashboard(){
     const parametros = {
       accion:
         "obtener_tarjeta_gerencial",
+
+      tipoPeriodo: tipoPeriodo.value,
 
       fechaInicio:
         rango.fechaInicio,
@@ -2143,11 +2165,22 @@ async function cargarDashboard(){
         parametros
       );
 
+    if(idConsulta !== numeroConsulta) return;
+
     if(!respuesta.ok){
       throw new Error(
         respuesta.mensaje ||
         "No fue posible obtener los indicadores."
       );
+    }
+
+    if(respuesta.sinDatos || (
+      respuesta.resumen && !(Number(respuesta.resumen.horasProgramadas) > 0)
+    )){
+      statusBox.className = "status visible";
+      statusBox.textContent = respuesta.mensaje ||
+        "No hay horas programadas para el alcance y periodo seleccionado.";
+      return;
     }
 
     datosActuales =
@@ -2157,10 +2190,12 @@ async function cargarDashboard(){
       respuesta
     );
 
+    resultadosGerenciales.hidden = false;
     ocultarEstado();
 
   }catch(error){
 
+    if(idConsulta !== numeroConsulta) return;
     mostrarError(
       error.message ||
       String(error)
@@ -2168,7 +2203,7 @@ async function cargarDashboard(){
 
   }finally{
 
-    btnActualizar.disabled = false;
+    if(idConsulta === numeroConsulta) btnActualizar.disabled = false;
 
   }
 }
@@ -2333,6 +2368,15 @@ function renderizarResumen(data){
     formatoPorcentaje(
       resumen.disponibilidad
     )
+  );
+
+  setTexto(
+    "kpiDisponibilidadMecanica",
+    formatoDisponibilidadMecanica(resumen.disponibilidadMecanica)
+  );
+  setTexto(
+    "detalleDisponibilidadMecanica",
+    "Paradas con aviso SAP: " + formatoHoras(resumen.tiempoMuertoMantenimiento)
   );
 
   setTexto(
@@ -2604,6 +2648,12 @@ function renderizarTendenciaMensual(data){
   );
 
   renderizarGraficaLinea(
+    "graficaDisponibilidadMecanica",
+    tendencia.filter(item => item.disponibilidadMecanica != null),
+    "disponibilidadMecanica", "%", 2, null
+  );
+
+  renderizarGraficaLinea(
     "graficaMTTR",
     tendencia,
     "mttr",
@@ -2640,7 +2690,7 @@ function renderizarTendenciaMensual(data){
 
     tbody.innerHTML = `
       <tr>
-        <td colspan="6">
+        <td colspan="7">
           No existe información mensual
           para el alcance seleccionado.
         </td>
@@ -2671,6 +2721,10 @@ function renderizarTendenciaMensual(data){
             ${formatoPorcentaje(
               item.disponibilidad
             )}
+          </td>
+
+          <td>
+            ${formatoDisponibilidadMecanica(item.disponibilidadMecanica)}
           </td>
 
           <td>
@@ -2864,7 +2918,7 @@ function renderizarGraficaLinea(
   }
 
 
-  const ancho = 520;
+  const ancho = datos.length > 6 ? 800 : 520;
   const alto = 260;
 
   const margen = {
@@ -2907,7 +2961,7 @@ function renderizarGraficaLinea(
     );
 
 
-  if(campo === "disponibilidad"){
+  if(campo === "disponibilidad" || campo === "disponibilidadMecanica"){
 
     valorMinimo =
       Math.max(
@@ -3059,6 +3113,7 @@ function renderizarGraficaLinea(
   let lineaMeta = "";
 
   if(
+    meta != null &&
     Number(meta) >= valorMinimo &&
     Number(meta) <= valorMaximo
   ){
@@ -3435,7 +3490,11 @@ function renderizarGrupos(data){
           </div>
 
           <div class="group-label">
-            Disponibilidad
+            Disponibilidad general
+          </div>
+          <div class="group-label" style="margin-top:10px">
+            Disponibilidad mecánica:
+            <strong>${formatoDisponibilidadMecanica(grupo.disponibilidadMecanica)}</strong>
           </div>
 
 
@@ -3519,7 +3578,7 @@ function renderizarLineas(data){
 
     tbody.innerHTML = `
       <tr>
-        <td colspan="8">
+        <td colspan="9">
           No se encontraron líneas
           para el alcance seleccionado.
         </td>
@@ -3596,6 +3655,9 @@ function renderizarLineas(data){
 
           </td>
 
+          <td>
+            ${formatoDisponibilidadMecanica(item.disponibilidadMecanica)}
+          </td>
           <td>
   ${formatoNumero(
     item.eventosTotales,
@@ -3827,6 +3889,26 @@ function renderizarResponsables(data){
 ========================================================= */
 
 function actualizarTitulos(data){
+  const f = data.filtros || {};
+  const anual = f.tipoPeriodo === "anual";
+  const inicio = f.fechaInicio || "";
+  const finSolicitada = f.fechaFinSolicitada || "";
+  const corte = f.fechaCorte || "";
+
+  const nombrePeriodo = anual
+    ? "Acumulado anual " + (f.fechaInicioSolicitada || inicio).slice(0,4)
+    : "Periodo mensual " + inicio.slice(0,7);
+
+  setTexto("tituloPeriodo", nombrePeriodo +
+    (f.periodoEnCurso ? " · En curso" : " · Cerrado"));
+  setTexto("detallePeriodo", "Desde " + inicio +
+    (f.periodoEnCurso ? " · Corte: " + corte : " hasta " + finSolicitada) +
+    (anual && f.fechaInicioSolicitada !== inicio
+      ? " · Histórico disponible desde abril de 2026."
+      : ""));
+  setTexto("subtituloTendencia", anual
+    ? "Meses transcurridos del año seleccionado. Los meses futuros no se grafican."
+    : "Últimos seis meses hasta el periodo seleccionado (histórico desde abril de 2026).");
 
   const nombres = {
     general:
@@ -4010,6 +4092,10 @@ function formatoHoras(valor){
   );
 }
 
+
+function formatoDisponibilidadMecanica(valor){
+  return valor == null ? "—" : formatoPorcentaje(valor);
+}
 
 function formatoPorcentaje(valor){
 
